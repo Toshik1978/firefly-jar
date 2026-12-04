@@ -2,9 +2,12 @@
   "schema_version": "1.0",
   "extensions": {
     "superpowers": {
-      "version": "0.10.1",
-      "source": "local",
-      "manifest_hash": "sha256:4034ca00b1e1ca3aaca0f87c56117df1ed8957cb400aaf76b899aade4a4af953",
+      "version": "1.1.0",
+      "source": {
+        "kind": "catalog",
+        "catalog": "superpowers"
+      },
+      "manifest_hash": "sha256:7bce44a9586235f27dd1864c0de7898b7e9febca029a7aa2232e7f5159fa53cf",
       "enabled": true,
       "priority": 10,
       "registered_commands": {
@@ -12,9 +15,7 @@
           "speckit.superpowers.execute"
         ]
       },
-      "registered_skills": [
-        "speckit-superpowers-execute"
-      ],
+      "registered_skills": [],
       "installed_at": "2026-09-23T18:15:30.971685+00:00"
     }
   }
