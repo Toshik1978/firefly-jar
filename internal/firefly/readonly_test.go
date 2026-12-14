@@ -4,9 +4,13 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/jarcoal/httpmock"
 	"github.com/stretchr/testify/suite"
+
+	"github.com/Toshik1978/firefly-jar/internal/civil"
+	"github.com/Toshik1978/firefly-jar/internal/httpclient"
 )
 
 // fireflyTestURL is the fixed, unreachable base URL every suite in this package registers its
@@ -171,12 +175,12 @@ func (s *ReadOnlySuite) TestGetDoesNotFollowRedirect() {
 	transport := httpmock.NewMockTransport()
 
 	redirect := httpmock.NewStringResponder(http.StatusFound, "").HeaderSet(http.Header{"Location": {targetURL}})
-	transport.RegisterResponder(http.MethodGet, fireflyTestURL+"/", redirect)
+	transport.RegisterResponder(http.MethodGet, fireflyTestURL+"/about", redirect)
 	transport.RegisterResponder(http.MethodGet, targetURL, httpmock.NewStringResponder(http.StatusOK, ""))
 
 	client := New(fireflyTestURL, "token", transport)
 
-	resp, err := client.get(context.Background(), "/", nil)
+	resp, err := client.get(context.Background(), []string{"about"}, nil)
 	if resp != nil {
 		s.Require().NoError(resp.Body.Close())
 	}
@@ -191,8 +195,8 @@ func (s *ReadOnlySuite) TestGetDoesNotFollowRedirect() {
 
 // TestGetSendsBearerAndAcceptHeadersAndTheRequestedPath asserts (*Client).get sends
 // Authorization: Bearer <token> with the token trimmed of surrounding whitespace and newlines, and
-// Accept: application/json (research R8), and that the request reaches baseURL+path carrying the
-// given query.
+// Accept: application/json (research R8), and that the request reaches baseURL plus the segments,
+// carrying the given query.
 func (s *ReadOnlySuite) TestGetSendsBearerAndAcceptHeadersAndTheRequestedPath() {
 	var (
 		gotMethod string
@@ -215,7 +219,7 @@ func (s *ReadOnlySuite) TestGetSendsBearerAndAcceptHeadersAndTheRequestedPath() 
 
 	client := New(fireflyTestURL, "  tok\n", transport)
 
-	resp, err := client.get(context.Background(), "/accounts", url.Values{"page": {"2"}})
+	resp, err := client.get(context.Background(), []string{"accounts"}, url.Values{"page": {"2"}})
 	s.Require().NoError(err)
 	s.Require().NoError(resp.Body.Close())
 
@@ -228,4 +232,38 @@ func (s *ReadOnlySuite) TestGetSendsBearerAndAcceptHeadersAndTheRequestedPath() 
 		"the token must be trimmed of surrounding whitespace and newlines",
 	)
 	s.Equal("application/json", gotHeader.Get("Accept"))
+}
+
+// TestListAccountTransactionsEscapesTheAccountIDAsOneSegment asserts an account id carrying "/"
+// or "?" stays one escaped path segment, so it can never retarget the request to another endpoint.
+func (s *ReadOnlySuite) TestListAccountTransactionsEscapesTheAccountIDAsOneSegment() {
+	var gotPath string
+
+	transport := httpmock.NewMockTransport()
+	transport.RegisterNoResponder(func(req *http.Request) (*http.Response, error) {
+		gotPath = req.URL.EscapedPath()
+
+		return httpmock.NewStringResponse(http.StatusOK, `{"data":[]}`), nil
+	})
+
+	client := New(fireflyTestURL, "token", transport)
+
+	day := civil.Date{Year: 2025, Month: time.January, Day: 1}
+	_, err := client.ListAccountTransactions(context.Background(), "a/b?c", "EUR", day, day)
+	s.Require().NoError(err)
+	s.Equal("/accounts/a%2Fb%3Fc/transactions", gotPath)
+}
+
+// TestListAccountTransactionsRefusesADotSegmentIDWithoutSendingARequest asserts an account id of
+// ".." is refused before any request leaves the process, instead of resolving to /transactions.
+func (s *ReadOnlySuite) TestListAccountTransactionsRefusesADotSegmentIDWithoutSendingARequest() {
+	transport := httpmock.NewMockTransport()
+	transport.RegisterNoResponder(httpmock.NewStringResponder(http.StatusOK, `{"data":[]}`))
+
+	client := New(fireflyTestURL, "token", transport)
+
+	day := civil.Date{Year: 2025, Month: time.January, Day: 1}
+	_, err := client.ListAccountTransactions(context.Background(), "..", "EUR", day, day)
+	s.Require().ErrorIs(err, httpclient.ErrUnsafePathSegment)
+	s.Zero(transport.GetTotalCallCount())
 }

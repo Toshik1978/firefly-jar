@@ -10,4 +10,5 @@ import (
 func TestHTTPClient(t *testing.T) {
 	suite.Run(t, new(RetrySuite))
 	suite.Run(t, new(ClientSuite))
+	suite.Run(t, new(EndpointSuite))
 }

@@ -15,7 +15,7 @@ func (c *Client) ListAccounts(ctx context.Context) ([]Account, error) {
 
 	var accounts []Account
 
-	err := fetchPages(ctx, c, "accounts", q, func(page []accountResource) {
+	err := fetchPages(ctx, c, []string{"accounts"}, q, func(page []accountResource) {
 		for i := range page {
 			accounts = append(accounts, toAccount(&page[i]))
 		}

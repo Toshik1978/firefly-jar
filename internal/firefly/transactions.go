@@ -42,9 +42,9 @@ func (c *Client) ListAccountTransactions(
 		groups = map[string]*groupSplits{}
 	)
 
-	path := "accounts/" + url.PathEscape(accountID) + "/transactions"
+	segments := []string{"accounts", accountID, "transactions"}
 
-	err := fetchPages(ctx, c, path, q, func(page []groupResource) {
+	err := fetchPages(ctx, c, segments, q, func(page []groupResource) {
 		for i := range page {
 			order = mergeGroup(order, groups, &page[i])
 		}

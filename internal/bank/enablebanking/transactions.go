@@ -27,7 +27,7 @@ const noDescription = "(no description)"
 func (c *Client) Transactions(
 	ctx context.Context, _ string, acc bank.Account, from civil.Date,
 ) ([]bank.Transaction, error) {
-	path := "/accounts/" + url.PathEscape(acc.UID) + "/transactions"
+	segments := []string{"accounts", acc.UID, "transactions"}
 	dateFrom := from.AddDays(-1).String()
 
 	var (
@@ -42,7 +42,7 @@ func (c *Client) Transactions(
 		}
 
 		var page transactionsPage
-		if err := c.doRequest(ctx, path, query, &page); err != nil {
+		if err := c.doRequest(ctx, segments, query, &page); err != nil {
 			return nil, fmt.Errorf("list transactions: %w", err)
 		}
 

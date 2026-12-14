@@ -119,7 +119,7 @@ func (c *Client) FindASPSP(ctx context.Context, name, country, psuType string) (
 	}
 
 	var list aspspListResponse
-	if err := c.doRequest(ctx, "/aspsps", query, &list); err != nil {
+	if err := c.doRequest(ctx, []string{"aspsps"}, query, &list); err != nil {
 		return ASPSP{}, fmt.Errorf("find aspsp %s: %w", name, err)
 	}
 
@@ -166,7 +166,7 @@ func (c *Client) StartAuth(
 	}
 
 	var resp authStartResponse
-	if err := c.request(ctx, http.MethodPost, "/auth", nil, raw, &resp); err != nil {
+	if err := c.request(ctx, http.MethodPost, []string{"auth"}, nil, raw, &resp); err != nil {
 		return AuthStart{}, fmt.Errorf("start auth: %w", err)
 	}
 
@@ -220,7 +220,7 @@ func (c *Client) CreateSession(ctx context.Context, code string, now time.Time) 
 	}
 
 	var resp sessionResponse
-	if err := c.request(ctx, http.MethodPost, "/sessions", nil, raw, &resp); err != nil {
+	if err := c.request(ctx, http.MethodPost, []string{"sessions"}, nil, raw, &resp); err != nil {
 		return state.Session{}, fmt.Errorf("create session: %w", err)
 	}
 
@@ -247,8 +247,7 @@ func (c *Client) CreateSession(ctx context.Context, code string, now time.Time) 
 // DeleteSession ends session id (DELETE /sessions/{id}, research R3). A failure here is always
 // best-effort at the call site: the new session is saved before this runs.
 func (c *Client) DeleteSession(ctx context.Context, id string) error {
-	path := "/sessions/" + url.PathEscape(id)
-	if err := c.request(ctx, http.MethodDelete, path, nil, nil, nil); err != nil {
+	if err := c.request(ctx, http.MethodDelete, []string{"sessions", id}, nil, nil, nil); err != nil {
 		return fmt.Errorf("delete session: %w", err)
 	}
 

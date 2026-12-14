@@ -10,6 +10,7 @@ import (
 	"net/url"
 
 	"github.com/Toshik1978/firefly-jar/internal/bank"
+	"github.com/Toshik1978/firefly-jar/internal/httpclient"
 	"github.com/Toshik1978/firefly-jar/internal/redact"
 )
 
@@ -61,22 +62,22 @@ func (c *Client) WithAuthConfig(redirectURL, psuType string) *Client {
 	return &cp
 }
 
-// doRequest sends one authenticated GET for path and query and decodes a 2xx JSON body into out.
-// Every other outcome comes back as a mapped error (see errors.go) that never carries a raw body,
-// a transaction description or the token.
-func (c *Client) doRequest(ctx context.Context, path string, query url.Values, out any) error {
-	return c.request(ctx, http.MethodGet, path, query, nil, out)
+// doRequest sends one authenticated GET for the path made of segments, with query, and decodes a
+// 2xx JSON body into out. Every other outcome comes back as a mapped error (see errors.go) that
+// never carries a raw body, a transaction description or the token.
+func (c *Client) doRequest(ctx context.Context, segments []string, query url.Values, out any) error {
+	return c.request(ctx, http.MethodGet, segments, query, nil, out)
 }
 
-// request sends one authenticated method request to path with query and, when rawBody is non-nil,
-// that body as a JSON payload. out is decoded from a 2xx response, or left untouched if nil (used
-// by DeleteSession, whose 204 has no body). Every other outcome comes back as a mapped error (see
-// errors.go) that never carries a raw body, a transaction description or the token. Split into
-// buildRequest and sendRequest to keep each half's cyclomatic complexity low.
+// request sends one authenticated method request to the path made of segments, with query and,
+// when rawBody is non-nil, that body as a JSON payload. out is decoded from a 2xx response, or left
+// untouched if nil (used by DeleteSession, whose 204 has no body). Every other outcome comes back
+// as a mapped error (see errors.go) that never carries a raw body, a transaction description or
+// the token. Split into buildRequest and sendRequest to keep each half's cyclomatic complexity low.
 func (c *Client) request(
-	ctx context.Context, method, path string, query url.Values, rawBody []byte, out any,
+	ctx context.Context, method string, segments []string, query url.Values, rawBody []byte, out any,
 ) error {
-	req, err := c.buildRequest(ctx, method, path, query, rawBody)
+	req, err := c.buildRequest(ctx, method, segments, query, rawBody)
 	if err != nil {
 		return err
 	}
@@ -84,18 +85,14 @@ func (c *Client) request(
 	return c.sendRequest(req, out)
 }
 
-// buildRequest assembles an authenticated request for method, path and query, with rawBody as its
-// JSON payload when non-nil.
+// buildRequest assembles an authenticated request for method, the path made of segments and query,
+// with rawBody as its JSON payload when non-nil.
 func (c *Client) buildRequest(
-	ctx context.Context, method, path string, query url.Values, rawBody []byte,
+	ctx context.Context, method string, segments []string, query url.Values, rawBody []byte,
 ) (*http.Request, error) {
-	endpoint, err := url.JoinPath(c.baseURL, path)
+	endpoint, err := httpclient.Endpoint(c.baseURL, segments, query)
 	if err != nil {
 		return nil, fmt.Errorf("build enable banking url: %w", err)
-	}
-
-	if len(query) > 0 {
-		endpoint += "?" + query.Encode()
 	}
 
 	var body io.Reader = http.NoBody

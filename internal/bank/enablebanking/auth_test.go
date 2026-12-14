@@ -408,6 +408,37 @@ func (s *AuthSuite) TestDeleteSessionSendsDelete() {
 	s.requireNoPsuHeaders(gotHeader)
 }
 
+// TestDeleteSessionEscapesTheSessionIDAsOneSegment asserts a session id carrying "/" or "?" stays
+// one escaped path segment, so it can never retarget the request to another endpoint.
+func (s *AuthSuite) TestDeleteSessionEscapesTheSessionIDAsOneSegment() {
+	var gotPath string
+
+	transport := httpmock.NewMockTransport()
+	transport.RegisterNoResponder(func(req *http.Request) (*http.Response, error) {
+		gotPath = req.URL.EscapedPath()
+
+		return httpmock.NewStringResponse(http.StatusNoContent, ""), nil
+	})
+
+	client := enablebanking.New(enableBankingTestURL, &http.Client{Transport: transport}, s.newSigner(), redact.New())
+
+	s.Require().NoError(client.DeleteSession(context.Background(), "a/b?c"))
+	s.Equal("/sessions/a%2Fb%3Fc", gotPath)
+}
+
+// TestDeleteSessionRefusesADotSegmentIDWithoutSendingARequest asserts a session id of ".." is
+// refused before any request leaves the process, instead of resolving to DELETE /.
+func (s *AuthSuite) TestDeleteSessionRefusesADotSegmentIDWithoutSendingARequest() {
+	transport := httpmock.NewMockTransport()
+	transport.RegisterNoResponder(httpmock.NewStringResponder(http.StatusNoContent, ""))
+
+	client := enablebanking.New(enableBankingTestURL, &http.Client{Transport: transport}, s.newSigner(), redact.New())
+
+	err := client.DeleteSession(context.Background(), "..")
+	s.Require().ErrorIs(err, httpclient.ErrUnsafePathSegment)
+	s.Zero(transport.GetTotalCallCount())
+}
+
 // TestClientImplementsAuthorizer is a compile-time-only assertion that *enablebanking.Client
 // satisfies bank.Authorizer (T059 design). It lives inside a test method, not a package-level var,
 // because package-level vars are banned (.claude/CLAUDE.md, gochecknoglobals); if the assertion

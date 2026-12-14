@@ -59,7 +59,9 @@ The shared leaves import nothing from this repository:
 - `civil` is a calendar date with no time zone (`date.go`, a trimmed copy of
   `cloud.google.com/go/civil`) plus `Range`, the check window.
 - `httpclient` is the outbound HTTP stack: per-attempt timeouts, a retry loop on
-  `avast/retry-go` for idempotent requests, and no automatic redirects.
+  `avast/retry-go` for idempotent requests, and no automatic redirects. `Endpoint` builds every
+  request URL from path segments, escaping each one and refusing an empty, `.` or `..` segment, so
+  no id can move a request to another endpoint.
 - `redact` masks secrets and IBANs before any string reaches a log, an error or a digest.
 
 ## The check pipeline

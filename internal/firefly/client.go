@@ -76,19 +76,16 @@ func WithLogger(logger *slog.Logger) Option {
 	}
 }
 
-// get sends an authenticated GET for path and query q, and returns the raw response for a caller
-// to decode. It sends Authorization: Bearer <token> and Accept: application/json (research R8). A
-// non-2xx status -- including a redirect, which is never followed (R8: "a 3xx is treated as a
-// Firefly error") -- is reported by statusError, naming only the status code and never the token,
-// the query or the body, and the response body is closed before returning.
-func (c *Client) get(ctx context.Context, path string, q url.Values) (*http.Response, error) {
-	endpoint, err := url.JoinPath(c.baseURL, path)
+// get sends an authenticated GET for the path made of segments and query q, and returns the raw
+// response for a caller to decode. It sends Authorization: Bearer <token> and Accept:
+// application/json (research R8). A non-2xx status -- including a redirect, which is never
+// followed (R8: "a 3xx is treated as a Firefly error") -- is reported by statusError, naming only
+// the status code and never the token, the query or the body, and the response body is closed
+// before returning.
+func (c *Client) get(ctx context.Context, segments []string, q url.Values) (*http.Response, error) {
+	endpoint, err := httpclient.Endpoint(c.baseURL, segments, q)
 	if err != nil {
 		return nil, fmt.Errorf("firefly: build request url: %w", err)
-	}
-
-	if len(q) > 0 {
-		endpoint += "?" + q.Encode()
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, http.NoBody)
@@ -114,8 +111,8 @@ func (c *Client) get(ctx context.Context, path string, q url.Values) (*http.Resp
 }
 
 // getPage fetches one list page and decodes it into dst, always closing the body.
-func (c *Client) getPage(ctx context.Context, path string, q url.Values, dst any) error {
-	resp, err := c.get(ctx, path, q)
+func (c *Client) getPage(ctx context.Context, segments []string, q url.Values, dst any) error {
+	resp, err := c.get(ctx, segments, q)
 	if err != nil {
 		return err
 	}
@@ -130,12 +127,14 @@ func (c *Client) getPage(ctx context.Context, path string, q url.Values, dst any
 	return nil
 }
 
-// fetchPages walks every page of the list endpoint at path, calling visit with each page's
-// resources in order. It drives the page parameter itself from 1 to meta.pagination.total_pages,
-// never trusting current_page to advance; a missing meta.pagination means a single page. After
-// maxPages pages with more still to come it returns ErrDataIncomplete (research R8). q is not
-// modified.
-func fetchPages[T any](ctx context.Context, c *Client, path string, q url.Values, visit func([]T)) error {
+// fetchPages walks every page of the list endpoint at the path made of segments, calling visit with
+// each page's resources in order. It drives the page parameter itself from 1 to
+// meta.pagination.total_pages, never trusting current_page to advance; a missing meta.pagination
+// means a single page. After maxPages pages with more still to come it returns ErrDataIncomplete
+// (research R8). q is not modified.
+func fetchPages[T any](
+	ctx context.Context, c *Client, segments []string, q url.Values, visit func([]T),
+) error {
 	query := maps.Clone(q)
 	if query == nil {
 		query = url.Values{}
@@ -146,7 +145,7 @@ func fetchPages[T any](ctx context.Context, c *Client, path string, q url.Values
 
 		var body listPage[T]
 
-		err := c.getPage(ctx, path, query, &body)
+		err := c.getPage(ctx, segments, query, &body)
 		if err != nil {
 			return fmt.Errorf("page %d: %w", page, err)
 		}
