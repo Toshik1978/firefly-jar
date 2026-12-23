@@ -9,6 +9,41 @@ Versions follow [semver](https://semver.org). Commits follow
 
 ---
 
+## v1.2.0 — 2026-12-23
+
+A bank can end a consent well before the date Enable Banking reports, and then it expires with no
+warning. If one of your banks does this, set the new optional key `consent_max_days` on its entry
+under `banks:` to the number of days a consent really lasts. The earlier of the two dates then
+drives the expiry warning, the expired check and the date `auth` prints. Once the limit is reached,
+the bank's accounts stop being checked until you run `auth` again. Install this version before
+adding the key, because older versions reject a config key they do not know.
+
+The digest now ends every "consent expired" and "consent revoked" line with the `auth` command that
+fixes it, and renewing a consent that has already ended no longer logs a "previous session not
+revoked" warning. No configuration changes are needed.
+
+### Features
+
+- feat(consent): support a per-bank consent limit and hint at re-auth ([6031088](https://github.com/Toshik1978/firefly-jar/commit/603108825a1a1db818b5b41624b9bf798768a40c))
+
+### Bug Fixes
+
+- fix(http): build request URLs from escaped path segments ([93a9a62](https://github.com/Toshik1978/firefly-jar/commit/93a9a626a1b0c21e58da4abeac4fb5f961d9b1b5))
+- fix(auth): do not warn when the replaced consent has already ended ([7e24245](https://github.com/Toshik1978/firefly-jar/commit/7e24245d481f1a83295401c4fbb9ed8a92ee2233))
+
+### Others
+
+- ci: group Dependabot security updates ([76a4bb2](https://github.com/Toshik1978/firefly-jar/commit/76a4bb297f098fc0ad7e8b120a2a2aa2804ae38d))
+- ci: run CI weekly ([bb3bf8f](https://github.com/Toshik1978/firefly-jar/commit/bb3bf8f924f75e1260c92ca490a3984591a33404))
+- ci: limit GITHUB_TOKEN permissions to read-only ([90fe606](https://github.com/Toshik1978/firefly-jar/commit/90fe606638917c9a899454fb308c92b63b35136a))
+- ci(dependabot): apply house defaults ([acfe986](https://github.com/Toshik1978/firefly-jar/commit/acfe98631c7a990164a68a356142dfc0c8b340e9))
+- ci: add pre-commit file guards, actionlint and gitleaks ([1c25859](https://github.com/Toshik1978/firefly-jar/commit/1c25859232c0d78a126c4cf5012fb7ce58363788))
+- ci: scan history for secrets with gitleaks ([e80662c](https://github.com/Toshik1978/firefly-jar/commit/e80662ccbc03326d739536f631dd37270fbaa42b))
+- ci: lint commit messages with the pinned pre-commit hook ([8fa55be](https://github.com/Toshik1978/firefly-jar/commit/8fa55be624b057043ef959081dd588245cc4d361))
+- ci: install the newest Go patch release instead of a cached one ([606ee6a](https://github.com/Toshik1978/firefly-jar/commit/606ee6ad17f021bc6fafff41c9d3fd8d0a582686))
+
+---
+
 ## v1.1.0 — 2026-10-31
 
 The Telegram digest can now go to a forum topic in a supergroup, and arrive without a notification
