@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Toshik1978/firefly-jar/internal/bank"
 	"github.com/Toshik1978/firefly-jar/internal/civil"
 	"github.com/Toshik1978/firefly-jar/internal/config"
 	"github.com/Toshik1978/firefly-jar/internal/state"
@@ -110,10 +111,7 @@ func (c *cli) authorize(ctx context.Context, deps Deps, bankKey string) error {
 	}
 
 	if hadPrevious && previous.SessionID != "" && previous.SessionID != session.SessionID {
-		// The session id itself is never logged; the bank key is enough to find the stale consent.
-		if err = deps.Authorizer.Revoke(ctx, previous.SessionID); err != nil {
-			deps.Log.WarnContext(ctx, "previous session not revoked", "bank", bankKey, "error", err)
-		}
+		revokePrevious(ctx, deps, bankKey, previous.SessionID)
 	}
 
 	expiresAt := session.ExpiresAt(b.ConsentMaxDays)
@@ -122,6 +120,19 @@ func (c *cli) authorize(ctx context.Context, deps Deps, bankKey string) error {
 		countAccounts(len(session.Accounts)), civil.DateOf(expiresAt.In(deps.Config.Location)))
 
 	return nil
+}
+
+// revokePrevious ends the session a new one has just replaced, best-effort. A consent that has already
+// expired or been revoked is the normal case when renewing one late: nothing is left to revoke, so only
+// any other failure, which may leave a live consent behind, is worth a WARN.
+func revokePrevious(ctx context.Context, deps Deps, bankKey, sessionID string) {
+	err := deps.Authorizer.Revoke(ctx, sessionID)
+	if err == nil || errors.Is(err, bank.ErrConsentExpired) || errors.Is(err, bank.ErrConsentRevoked) {
+		return
+	}
+
+	// The session id itself is never logged; the bank key is enough to find the stale consent.
+	deps.Log.WarnContext(ctx, "previous session not revoked", "bank", bankKey, "error", err)
 }
 
 // saveSession stores session as bankKey's in the state file at path and returns the session it

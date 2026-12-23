@@ -338,6 +338,32 @@ func (s *AuthCommandSuite) TestSuccessPrintsTheBanksOwnConsentLimit() {
 	s.requireSessionEqual(s.newSession(), st.Sessions[authBankKey])
 }
 
+// TestRevokeOfAnAlreadyEndedConsentIsSilent covers renewing a consent that has already expired or been
+// revoked: there is nothing left to revoke, so the refusal is the expected outcome and not a warning.
+func (s *AuthCommandSuite) TestRevokeOfAnAlreadyEndedConsentIsSilent() {
+	cases := map[string]error{
+		"expired":           bank.ErrConsentExpired,
+		"revoked or closed": bank.ErrConsentRevoked,
+	}
+
+	for name, kind := range cases {
+		s.Run(name, func() {
+			h := s.newHarness()
+			h.factory.authorizer.revokeErr = fmt.Errorf(
+				"revoke consent: %w",
+				&bank.Error{Kind: kind, Detail: "http 401"},
+			)
+
+			code := h.run("auth", authBankKey, "--config", h.configPath)
+
+			s.Equal(0, code)
+			s.Equal(authSuccessStdout, h.stdout.String())
+			s.Empty(h.stderr.String())
+			s.Len(h.factory.authorizer.revokeCalls, 1)
+		})
+	}
+}
+
 // TestRevokeFailureIsOnlyAWarning covers the ruling that a failed best-effort revoke of the previous
 // session never fails the run: the new session is already saved, so auth still exits 0 and prints
 // its success line, and the failure surfaces only as a WARN on stderr.
