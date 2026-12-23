@@ -45,14 +45,15 @@ last 4 characters of the hash.
 | `SessionID` | string | Secret-like: never logged in full. |
 | `ValidUntil` | timestamp (RFC 3339) | Consent expiry. |
 | `Accounts` | []BankAccount | Snapshot taken at authorization time. |
-| `AuthorizedAt` | timestamp | Informational. |
+| `AuthorizedAt` | timestamp | Start of the bank's `consent_max_days`, when configured. |
 
-**Consent state** is derived at each run relative to `now`:
+**Consent state** is derived at each run relative to `now`. `ExpiresAt` is `ValidUntil`, or `AuthorizedAt` +
+the bank's `consent_max_days` when that is configured and earlier:
 
 ```text
-            now < ValidUntil − warn_days          →  OK
-ValidUntil − warn_days ≤ now < ValidUntil         →  EXPIRING  (warning in digest, still checked)
-            now ≥ ValidUntil  or provider says    →  EXPIRED / REVOKED  (all accounts unchecked)
+            now < ExpiresAt − warn_days           →  OK
+ExpiresAt − warn_days ≤ now < ExpiresAt           →  EXPIRING  (warning in digest, still checked)
+            now ≥ ExpiresAt   or provider says    →  EXPIRED / REVOKED  (all accounts unchecked)
             EXPIRED_/REVOKED_/CLOSED_SESSION
 no session in state for a configured bank          →  NOT_AUTHORIZED  (run-level Problem, not an
                                                        unchecked account: the accounts are unknown; exit 2)

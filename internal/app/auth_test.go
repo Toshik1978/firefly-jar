@@ -317,6 +317,27 @@ func (s *AuthCommandSuite) TestOverlappingAuthForAnotherBankIsNotDropped() {
 		"the overlapping run's newer session for the other bank survives this run's save")
 }
 
+// TestSuccessPrintsTheBanksOwnConsentLimit covers consent_max_days: the confirmation shows the date the
+// bank really ends the consent, while the state file keeps the provider's expiry as reported.
+func (s *AuthCommandSuite) TestSuccessPrintsTheBanksOwnConsentLimit() {
+	h := s.newHarness()
+
+	cfg, err := os.ReadFile(filepath.Clean(h.configPath))
+	s.Require().NoError(err)
+
+	limited := strings.Replace(string(cfg), "country: LT", "country: LT, consent_max_days: 90", 1)
+	s.Require().NoError(os.WriteFile(h.configPath, []byte(limited), cliSecretFileMode))
+
+	code := h.run("auth", authBankKey, "--config", h.configPath)
+
+	s.Equal(0, code)
+	s.Contains(h.stdout.String(), "consent valid until 2026-12-22.")
+
+	st, _, err := state.Load(h.statePath)
+	s.Require().NoError(err)
+	s.requireSessionEqual(s.newSession(), st.Sessions[authBankKey])
+}
+
 // TestRevokeFailureIsOnlyAWarning covers the ruling that a failed best-effort revoke of the previous
 // session never fails the run: the new session is already saved, so auth still exits 0 and prints
 // its success line, and the failure surfaces only as a WARN on stderr.

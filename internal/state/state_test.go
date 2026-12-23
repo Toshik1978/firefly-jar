@@ -303,6 +303,36 @@ func (s *StateSuite) TestPutOnZeroValueStateInitializesSessions() {
 	s.Equal("00000000-0000-0000-0000-000000000001", st.Sessions["swedbank"].SessionID)
 }
 
+// TestExpiresAt pins the earlier of the provider's expiry and the bank's own limit counted from the
+// authorization, with no limit applied when it is unset or the authorization time is unknown.
+func (s *StateSuite) TestExpiresAt() {
+	authorized := mustParseTime(s.T(), "2026-01-10T09:00:00Z")
+	validUntil := mustParseTime(s.T(), "2026-07-09T08:00:00Z")
+
+	cases := map[string]struct {
+		authorizedAt time.Time
+		maxDays      int
+		want         time.Time
+	}{
+		"no limit keeps the provider's expiry": {authorizedAt: authorized, maxDays: 0, want: validUntil},
+		"an earlier limit wins": {
+			authorizedAt: authorized, maxDays: 90, want: mustParseTime(s.T(), "2026-04-10T09:00:00Z"),
+		},
+		"a later limit never extends the consent":  {authorizedAt: authorized, maxDays: 365, want: validUntil},
+		"an unknown authorization time is ignored": {maxDays: 90, want: validUntil},
+	}
+
+	for name, tc := range cases {
+		s.Run(name, func() {
+			session := state.Session{ValidUntil: validUntil, AuthorizedAt: tc.authorizedAt}
+
+			got := session.ExpiresAt(tc.maxDays)
+
+			s.True(tc.want.Equal(got), "want %v, got %v", tc.want, got)
+		})
+	}
+}
+
 func (s *StateSuite) TestPutReplacesOnlyThatBank() {
 	path := copyFixtureFile(s.T(), "valid.json")
 	st, warnings, err := state.Load(path)

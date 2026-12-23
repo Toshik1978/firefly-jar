@@ -598,6 +598,38 @@ func (s *LoadSuite) TestConsentWarnDaysRange() {
 	}
 }
 
+// TestConsentMaxDaysRange covers the optional per-bank consent limit: unset and 0 both mean no limit.
+func (s *LoadSuite) TestConsentMaxDaysRange() {
+	cases := map[string]struct {
+		field string
+		want  int
+		ok    bool
+	}{
+		"unset means no limit":          {field: "", want: 0, ok: true},
+		"negative is below the minimum": {field: ", consent_max_days: -1", ok: false},
+		"zero means no limit":           {field: ", consent_max_days: 0", want: 0, ok: true},
+		"90 is accepted":                {field: ", consent_max_days: 90", want: 90, ok: true},
+		"365 is the maximum":            {field: ", consent_max_days: 365", want: 365, ok: true},
+		"366 is above the maximum":      {field: ", consent_max_days: 366", ok: false},
+	}
+
+	for name, tc := range cases {
+		s.Run(name, func() {
+			dir := copyFixtureDir(s.T())
+			content := strings.Replace(minimalYAML(), "country: LT }", "country: LT"+tc.field+" }", 1)
+			path := writeYAML(s.T(), dir, "consent_max.yaml", content)
+
+			if !tc.ok {
+				s.ErrorContains(s.requireLoadFails(path), "banks.swedbank.consent_max_days")
+
+				return
+			}
+
+			s.Equal(tc.want, s.requireLoadSucceeds(path).Banks["swedbank"].ConsentMaxDays)
+		})
+	}
+}
+
 func (s *LoadSuite) TestInvalidTimezoneFails() {
 	dir := copyFixtureDir(s.T())
 	path := writeYAML(s.T(), dir, "timezone.yaml", timezoneYAML("Not/AZone"))

@@ -44,6 +44,9 @@ type Bank struct {
 	Name    string `yaml:"name"`
 	Country string `yaml:"country"`
 	Display string `yaml:"display"`
+	// ConsentMaxDays is how many days the bank keeps a consent alive when it ends one sooner than the
+	// expiry the provider reports; 0 means no such limit.
+	ConsentMaxDays int `yaml:"consent_max_days"`
 }
 
 // AccountRule is one override under accounts: (FR-015). It identifies a bank account by exactly one

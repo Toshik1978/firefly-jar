@@ -401,6 +401,64 @@ func (s *ConsentSuite) TestConsentOneSecondBeforeWarnBoundaryIsOK() {
 	s.True(h.provider.hasCallFor(accountUID))
 }
 
+// TestBankConsentLimitMovesTheExpiryForward covers consent_max_days: a bank that ends consents sooner
+// than the provider reports is warned about, and then treated as expired, by its own limit counted
+// from the authorization, even though ValidUntil is still months away.
+func (s *ConsentSuite) TestBankConsentLimitMovesTheExpiryForward() {
+	const (
+		bankKey    = "limitedbank"
+		sessionID  = "00000000-0000-0000-0000-0000000001ac"
+		accountUID = "00000000-0000-0000-0000-000000000154"
+		iban       = "LT000000000000000154"
+	)
+
+	// The harness authorizes every session at 2026-09-01 00:00 UTC and runs at 2026-09-22 07:00 UTC.
+	cases := []struct {
+		name     string
+		maxDays  int
+		code     int
+		warnings []report.ConsentWarning
+		checked  bool
+	}{
+		{name: "limit outside the warning window", maxDays: 90, code: 0, checked: true},
+		{
+			name: "limit inside the warning window", maxDays: 26, code: 0, checked: true,
+			warnings: []report.ConsentWarning{{
+				BankKey: bankKey, ValidUntil: time.Date(2026, 9, 27, 3, 0, 0, 0, s.vilnius), DaysLeft: 5,
+			}},
+		},
+		{name: "limit already reached", maxDays: 21, code: 2, checked: false},
+	}
+
+	for _, tc := range cases {
+		s.Run(tc.name, func() {
+			h := s.newHarness(
+				map[string]config.Bank{
+					bankKey: {Name: "Limited Bank", Country: "LT", ConsentMaxDays: tc.maxDays},
+				},
+				map[string]state.Session{
+					bankKey: s.session(sessionID, time.Date(2027, 3, 20, 0, 0, 0, 0, time.UTC),
+						s.account(accountUID, "hash-limited", iban)),
+				},
+				[]consentFireflyAccount{{id: "1", iban: iban, currency: "EUR", name: "Main Account"}},
+				7,
+			)
+
+			rep, code := h.run(s.T().Context())
+
+			s.Equal(tc.code, code)
+			s.Equal(tc.warnings, rep.ConsentWarnings)
+			s.Equal(tc.checked, h.provider.hasCallFor(accountUID))
+			s.Require().Len(rep.Accounts, 1)
+
+			if !tc.checked {
+				s.Require().NotNil(rep.Accounts[0].Unchecked)
+				s.Equal(report.ConsentExpired, rep.Accounts[0].Unchecked.Code)
+			}
+		})
+	}
+}
+
 // TestProviderConsentErrorMidRunUnchecksTheRestOfThatBankOnly covers the fourth row of the consent
 // table: the provider reporting ErrConsentExpired or ErrConsentRevoked on the first of a bank's two
 // accounts unchecks the rest of that bank's accounts with the matching code without calling the

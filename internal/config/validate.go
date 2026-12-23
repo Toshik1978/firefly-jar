@@ -33,6 +33,8 @@ const (
 	maxDateToleranceDays = 14
 	minConsentWarnDays   = 0
 	maxConsentWarnDays   = 90
+	minConsentMaxDays    = 0
+	maxConsentMaxDays    = 365
 	smtpPortSTARTTLS     = 587
 	smtpPortImplicitTLS  = 465
 	countryCodeLength    = 2
@@ -176,6 +178,10 @@ func (c *Config) validateBanks(col *collector) {
 		if !isUpperLetters(bank.Country, countryCodeLength) {
 			col.fail(fmt.Errorf("banks.%s.country: want a two-letter upper-case country code", key))
 		}
+
+		col.fail(
+			checkRange("banks."+key+".consent_max_days", bank.ConsentMaxDays, minConsentMaxDays, maxConsentMaxDays),
+		)
 	}
 }
 

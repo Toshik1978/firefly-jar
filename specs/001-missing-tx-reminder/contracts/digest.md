@@ -35,6 +35,7 @@ Swedbank · LT12…3456 · Main (EUR) → Checking - Swedbank
   <error>` for anything else. Then one line per unchecked account in account order, `- <bank key> <masked
   IBAN or hash:xxxx…xxxx> (<bank account name>): unchecked — <reason>`, followed by `: <detail>` when there
   is one and, for an ambiguous mapping, the candidate ids ` (Firefly #21, #22)`.
+  An account whose bank consent expired or was revoked ends with ` — run: firefly-jar auth <bank key>`.
 - Account heading: `<bank display name> · <masked IBAN or hash:xxxx…xxxx> · <bank account name> (<CUR>) →
   <Firefly III account name>`, so the heading says where the transactions come from and where they are
   entered. Both names are checked after sanitizing (control and format characters removed, same

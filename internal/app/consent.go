@@ -21,18 +21,18 @@ const (
 	consentOK consent = iota
 	// consentExpiring is a consent within warn_days of expiry: warned about, still checked.
 	consentExpiring
-	// consentExpired is a consent whose ValidUntil has been reached: nothing of the bank is checked.
+	// consentExpired is a consent whose expiry has been reached: nothing of the bank is checked.
 	consentExpired
 )
 
-// consentState places session in the consent table relative to now. The warning window is counted
+// consentState places a consent ending at expiresAt in the consent table relative to now. The warning window is counted
 // in calendar days in now's location rather than in 24-hour blocks, so a daylight-saving change
 // inside it never moves the warning by an hour.
-func consentState(session *state.Session, now time.Time, warnDays int) consent {
+func consentState(expiresAt, now time.Time, warnDays int) consent {
 	switch {
-	case !now.Before(session.ValidUntil):
+	case !now.Before(expiresAt):
 		return consentExpired
-	case !now.Before(session.ValidUntil.In(now.Location()).AddDate(0, 0, -warnDays)):
+	case !now.Before(expiresAt.In(now.Location()).AddDate(0, 0, -warnDays)):
 		return consentExpiring
 	default:
 		return consentOK
@@ -72,10 +72,10 @@ func (r *checkRun) usableSession(ctx context.Context, rep *report.RunReport, key
 	return nil, false
 }
 
-// consentWarning describes an expiring consent. ValidUntil is carried in the configured zone, the
+// consentWarning describes a consent about to end at expiresAt. ValidUntil is carried in the configured zone, the
 // zone the digest shows its calendar date in, and DaysLeft counts whole calendar days from today.
-func (r *checkRun) consentWarning(key string, session *state.Session) report.ConsentWarning {
-	validUntil := session.ValidUntil.In(r.deps.Config.Location)
+func (r *checkRun) consentWarning(key string, expiresAt time.Time) report.ConsentWarning {
+	validUntil := expiresAt.In(r.deps.Config.Location)
 
 	return report.ConsentWarning{
 		BankKey:    key,

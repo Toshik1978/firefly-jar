@@ -116,8 +116,10 @@ func (c *cli) authorize(ctx context.Context, deps Deps, bankKey string) error {
 		}
 	}
 
+	expiresAt := session.ExpiresAt(b.ConsentMaxDays)
+
 	fmt.Fprintf(c.env.Stdout, "Connected %s (%s): %s, consent valid until %s.\n", b.Name, b.Country,
-		countAccounts(len(session.Accounts)), civil.DateOf(session.ValidUntil.In(deps.Config.Location)))
+		countAccounts(len(session.Accounts)), civil.DateOf(expiresAt.In(deps.Config.Location)))
 
 	return nil
 }

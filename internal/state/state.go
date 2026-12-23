@@ -39,6 +39,23 @@ type Session struct {
 	Accounts     []Account `json:"accounts"`
 }
 
+// ExpiresAt is when the consent is expected to end: ValidUntil, or maxDays after the authorization when
+// that is sooner. Some banks end a consent well before the expiry the provider reports, so the owner can
+// configure the bank's own limit; maxDays 0 means none. Without a known authorization time there is
+// nothing to count the limit from, so ValidUntil stands.
+func (s *Session) ExpiresAt(maxDays int) time.Time {
+	if maxDays == 0 || s.AuthorizedAt.IsZero() {
+		return s.ValidUntil
+	}
+
+	// Counted in UTC, so a daylight-saving change in between never moves the limit by an hour.
+	if limit := s.AuthorizedAt.UTC().AddDate(0, 0, maxDays); limit.Before(s.ValidUntil) {
+		return limit
+	}
+
+	return s.ValidUntil
+}
+
 // Account is one bank account a session saw, keyed by the provider's own identifiers rather than by
 // account number: uid changes on every re-authorization, but hash does not (research R4).
 type Account struct {

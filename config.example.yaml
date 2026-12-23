@@ -29,6 +29,9 @@ banks:                             # key = name used by `auth <bank>`; at least 
   swedbank: { name: Swedbank, country: LT }
   revolut: { name: Revolut, country: LT, display: Revolut }   # display optional
   old: { name: Old Bank, country: LT }                        # kept only so its accounts can be excluded below
+  # consent_max_days (0..365, default 0 = no limit): set it for a bank that ends consents sooner than
+  # Enable Banking reports, so the expiry warning arrives in time, e.g.
+  # shortbank: { name: Short Bank, country: LT, consent_max_days: 90 }
 
 accounts:                          # optional overrides (FR-015); first matching rule wins
   - bank: swedbank

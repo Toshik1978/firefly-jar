@@ -705,6 +705,27 @@ func (s *RenderSuite) TestProblemLines() {
 	}, d.Lines[1:])
 }
 
+// TestLostConsentNamesTheFix pins the re-auth hint on an account unchecked because its bank's consent
+// is gone: authorizing again is the only fix, so the line names the command (research R7).
+func (s *RenderSuite) TestLostConsentNamesTheFix() {
+	rep := report.RunReport{
+		Window: s.window(),
+		Accounts: []report.AccountResult{
+			uncheckedAccount(bankAccount("seb", ibanLow, "", "EUR", "Old"), report.ConsentRevoked, ""),
+			uncheckedAccount(bankAccount("swedbank", ibanMain, "", "EUR", "Main"), report.ConsentExpired, ""),
+		},
+	}
+
+	d := digest.Render(rep, banks())
+
+	s.Equal([]string{
+		"",
+		"⚠ Problems",
+		"- seb LT11…0002 (Old): unchecked — consent revoked — run: firefly-jar auth seb",
+		"- swedbank LT12…3456 (Main): unchecked — consent expired — run: firefly-jar auth swedbank",
+	}, d.Lines[1:])
+}
+
 // TestNoUnmaskedIBAN pins FR-036 over whole digests: no IBAN used anywhere in the fixtures (bank
 // accounts, Firefly III accounts, ambiguous candidates, description and detail text) appears unmasked in the
 // subject or the text.

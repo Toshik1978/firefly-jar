@@ -30,7 +30,7 @@ func (rn *renderer) problemLines(problems []report.Problem, accounts []accountVi
 
 // uncheckedLine renders `- <bank key> <masked id> (<account name>): unchecked — <reason>`, then
 // `: <detail>` when the detail survives sanitizing, then the candidate Firefly III ids of an
-// ambiguous mapping.
+// ambiguous mapping or, when the bank's consent is gone, the command that renews it.
 func (rn *renderer) uncheckedLine(v accountView) string {
 	a := v.result
 
@@ -50,6 +50,10 @@ func (rn *renderer) uncheckedLine(v accountView) string {
 		}
 
 		b.WriteString(" (Firefly " + strings.Join(ids, ", ") + ")")
+	}
+
+	if a.Unchecked.Code == report.ConsentExpired || a.Unchecked.Code == report.ConsentRevoked {
+		b.WriteString(" — run: firefly-jar auth " + Strip(a.Mapping.Bank.BankKey))
 	}
 
 	return b.String()

@@ -322,11 +322,22 @@ The digest reports each of them as unchecked:
 
 ```text
 ⚠ Problems
-- swedbank LT12…3456 (Main): unchecked — consent expired
+- swedbank LT12…3456 (Main): unchecked — consent expired — run: firefly-jar auth swedbank
 ```
 
 Other banks keep being checked normally; only the expired bank's accounts are affected. Run
 `firefly-jar auth <bank>` to fix it — the reported accounts return to being checked on the next run.
+
+Some banks end a consent sooner than the date Enable Banking reports, so it expires with no warning.
+If that happens, set `consent_max_days` for the bank to the number of days it really lasts:
+
+```yaml
+banks:
+  swedbank: { name: Swedbank, country: LT, consent_max_days: 90 }
+```
+
+The earlier of the two dates is then used everywhere. Once your limit is reached, the bank's accounts
+stop being checked until you run `auth` again, so don't set it lower than needed.
 
 ### Bank not authorized
 

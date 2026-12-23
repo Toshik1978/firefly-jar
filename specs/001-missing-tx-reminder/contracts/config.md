@@ -27,6 +27,7 @@ banks:                             # key = name used by `auth <bank>`; at least 
   swedbank: { name: Swedbank, country: LT }
   revolut:  { name: Revolut, country: LT, display: Revolut }   # display optional
   old:      { name: Old Bank, country: LT }                      # kept only so its accounts can be excluded below
+  short:    { name: Short Bank, country: LT, consent_max_days: 90 } # optional, 0..365, default 0 = no limit
 
 accounts:                          # optional overrides (FR-015); first matching rule wins
   - bank: swedbank
@@ -61,6 +62,9 @@ notify:                            # at least one channel with at least one reci
 - Required fields present; numeric ranges as annotated; `timezone` loads.
 - Each override has exactly one of `hash` / `iban`, and exactly one of `firefly_account_id` / `exclude: true`;
   `bank` refers to a key in `banks`.
+- `banks.<key>.consent_max_days` is for a bank that ends consents sooner than the provider reports. The consent
+  then expires at the earlier of `valid_until` and `authorized_at` + that many days, for the warning, the
+  expired check and the date `auth` prints. The state file keeps the provider's values.
 - Secrets are resolved **per command**. Only the secrets a command uses must resolve (env var non-empty or
   file readable). Unused secrets are not read at all:
 

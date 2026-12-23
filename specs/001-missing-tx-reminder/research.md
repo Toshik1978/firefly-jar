@@ -112,6 +112,9 @@ All Technical Context unknowns are resolved below. Sources were checked 2026-09-
     that bank is unchecked with reason "consent expired" or "consent revoked", with a re-auth hint.
   - Before any call, if `valid_until <= now` → the bank is unchecked with reason "consent expired". If it is
     within `consent_warn_days`, add a consent warning.
+  - A bank may end a session earlier than the `valid_until` the provider reports: one was observed returning
+    `EXPIRED_SESSION` about 90 days after authorization with `valid_until` still 90 days away. Nothing in the
+    API announces this, so the owner can set `consent_max_days` per bank, and the earlier date is used.
   - Error body `{message, code?, error?, detail?}`: only `error` and `message` are used in reasons, and both
     pass through the redactor.
   - `Psu-*` headers are never sent. The tool runs unattended, and sending them would misrepresent that.

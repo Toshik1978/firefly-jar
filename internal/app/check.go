@@ -142,11 +142,13 @@ func (r *checkRun) reconcileBank(ctx context.Context, rep *report.RunReport, key
 		lost     bool
 	)
 
-	switch consentState(session, r.now, r.deps.Config.ConsentWarnDays) {
+	expiresAt := session.ExpiresAt(r.deps.Config.Banks[key].ConsentMaxDays)
+
+	switch consentState(expiresAt, r.now, r.deps.Config.ConsentWarnDays) {
 	case consentExpired:
 		lostCode, lost = report.ConsentExpired, true
 	case consentExpiring:
-		rep.ConsentWarnings = append(rep.ConsentWarnings, r.consentWarning(key, session))
+		rep.ConsentWarnings = append(rep.ConsentWarnings, r.consentWarning(key, expiresAt))
 	case consentOK:
 	}
 
